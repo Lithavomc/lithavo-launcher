@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "lithavo.companion.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["CapeLayerMixin", "KeyboardHandlerMixin", "MinecraftMixin", "PackRepositoryMixin", "PlayerModelMixin", "PlayerRendererMixin", "PlayerTabOverlayMixin", "TitleScreenMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

@@ -1,0 +1,7 @@
+Manifest-Version: 1.0
+Premain-Class: lithavo.agent.LithavoAgent
+Can-Redefine-Classes: false
+Can-Retransform-Classes: false
+Implementation-Title: Lithavo Agent
+Implementation-Vendor: Lithavo Launcher
+

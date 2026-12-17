@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "lithavo.companion.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["AvatarRenderStateMixin", "AvatarRendererMixin", "EntityRendererMixin", "HumanoidModelMixin", "KeyboardHandlerMixin", "MinecraftMixin", "PlayerTabOverlayMixin", "ResourceManagerMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

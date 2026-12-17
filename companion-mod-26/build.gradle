@@ -1,0 +1,30 @@
+// Lithavo Companion pour Minecraft 26.x (jeu non brouillé) : cosmétiques, émotes et badge. Le même code sert à
+// Fabric, NeoForge et Forge : scripts/companion-pack.mjs en tire un jar par loader.
+// La partie commune (configuration, badge, tenues, émotes) vient de ../companion-mod/src/common, préparée dans
+// build/pre par scripts/build-companion.mjs.
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+version = project.mod_version
+group = 'lithavo'
+base { archivesName = 'lithavo-companion-26' }
+
+sourceSets {
+    // annotations @Mod de Forge et NeoForge, pour la compilation seulement
+    stubs { java.srcDirs = ['../companion-mod/src/main/stubs'] }
+    main { java.srcDir 'build/pre/java' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    compileOnly sourceSets.stubs.output
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8' }

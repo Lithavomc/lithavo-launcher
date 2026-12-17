@@ -1,0 +1,50 @@
+Lithavo Launcher - Licence de consultation / Viewing licence
+
+Copyright (c) 2026 Lithavo. Tous droits réservés. All rights reserved.
+
+FRANÇAIS
+
+Le code source de Lithavo est rendu visible uniquement pour permettre de vérifier ce que fait le logiciel
+(sécurité, absence de code malveillant, respect de la vie privée).
+
+Vous pouvez :
+- lire et examiner le code source ;
+- le compiler et l'exécuter sur votre propre ordinateur, dans le seul but de le vérifier.
+
+Sans l'accord écrit préalable de Lithavo, il est interdit :
+- de copier, reprendre ou réutiliser tout ou partie du code, des images, des textes ou du design dans un autre projet ;
+- de modifier le code pour en distribuer une version ;
+- de publier, distribuer, vendre, louer ou mettre à disposition le code, ou un logiciel construit à partir de celui-ci ;
+- de retirer ou de modifier cette licence et les mentions de droits d'auteur.
+
+Les bibliothèques, polices et ressources de tiers gardent leur propre licence (voir THIRD_PARTY_NOTICES.txt, produit
+à la construction, et les fichiers de licence de chaque dépendance).
+
+Le logiciel est fourni « tel quel », sans garantie d'aucune sorte. En aucun cas Lithavo ne pourra être tenu
+responsable d'un dommage lié à son utilisation.
+
+Minecraft est une marque de Mojang Synergies AB. Lithavo n'est ni affilié ni approuvé par Mojang Studios ou Microsoft.
+
+ENGLISH
+
+Lithavo's source code is made visible only so that anyone can check what the software does (security, absence of
+malicious code, privacy).
+
+You may:
+- read and examine the source code;
+- build and run it on your own computer, for the sole purpose of checking it.
+
+Without Lithavo's prior written permission, you may not:
+- copy, take over or reuse any part of the code, images, texts or design in another project;
+- modify the code in order to distribute a version of it;
+- publish, distribute, sell, rent or make available the code, or software built from it;
+- remove or alter this licence or the copyright notices.
+
+Third-party libraries, fonts and resources keep their own licences (see THIRD_PARTY_NOTICES.txt, generated at build
+time, and each dependency's licence files).
+
+The software is provided "as is", without warranty of any kind. In no event shall Lithavo be liable for any damage
+arising from its use.
+
+Minecraft is a trademark of Mojang Synergies AB. Lithavo is not affiliated with or endorsed by Mojang Studios or
+Microsoft.

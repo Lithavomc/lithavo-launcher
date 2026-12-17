@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "lithavo_companion",
+  "version": "${version}",
+  "name": "Lithavo Companion",
+  "description": "Ajouté par Lithavo Launcher : cosmétiques et émotes créés par Lithavo, visibles entre joueurs Lithavo, et badge devant leur pseudo.",
+  "authors": ["Lithavo"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["lithavo.companion.FabricEntry"] },
+  "mixins": ["lithavo_companion.mixins.json"],
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": ">=26.1-", "java": ">=25" }
+}

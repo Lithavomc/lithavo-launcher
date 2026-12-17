@@ -1,0 +1,7 @@
+{
+  "_lisez-moi": "Réglages de distribution, intégrés au launcher au moment de la construction (npm run build / npm run dist). Voir README › Distribuer Lithavo.",
+  "msClientId": "983b7088-a9fa-484d-82b4-3b78c9039537",
+  "updateUrl": "https://lithavomc.fr/telechargements/",
+  "apiUrl": "https://lithavomc.fr/api/index.php",
+  "discordClientId": "1579567041181130916"
+}

@@ -1,0 +1,43 @@
+// Mod client « Lithavo Companion » pour Minecraft 1.16.5 à 1.21.11, compilé une fois par version du jeu par
+// scripts/build-companion.mjs (sources préparées dans build/pre/<version> : directives //#if selon la version).
+// Sorties : jar « named » (noms officiels, pour NeoForge et pour la suite de la fabrication) et jar Fabric.
+plugins {
+    id 'fabric-loom' version '1.19.7'
+}
+
+version = project.mod_version
+group = 'lithavo'
+base { archivesName = 'lithavo-companion' }
+layout.buildDirectory = file("build/out/${minecraft_version}")
+
+def pre = file("build/pre/${minecraft_version}")
+sourceSets {
+    // annotations @Mod de Forge et NeoForge, pour la compilation seulement
+    stubs { java.srcDirs = ['src/main/stubs'] }
+    main {
+        java.srcDirs = ["${pre}/java"]
+        resources.srcDirs = ["${pre}/resources"]
+    }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    compileOnly sourceSets.stubs.output
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = 'UTF-8'
+    it.options.compilerArgs += ['-Xlint:-options', '-Xlint:-removal', '-Xmaxerrs', '200']
+}
+// Gradle tourne sur un JDK 25 (exigé par Loom) ; le mod cible le Java du jeu : 8 jusqu'à la 1.16.5, 17 ou 21 ensuite.
+compileJava {
+    if (project.java_release == '8') {
+        // sun.misc.Unsafe (auto-tests) n'est pas visible avec --release 8
+        sourceCompatibility = targetCompatibility = '8'
+    } else options.release = project.java_release as int
+}
+compileStubsJava { options.release = 8 }

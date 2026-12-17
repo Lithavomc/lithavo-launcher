@@ -1,0 +1,48 @@
+// Nouveautés de chaque version, affichées une fois après une mise à jour (et à la demande dans Paramètres › À propos).
+// Ajouter une entrée en tête à chaque version publiée ; une version sans entrée n'ouvre aucune fenêtre.
+// `tr` est la fonction de traduction du processus appelant (les textes restent des littéraux pour i18n-check).
+
+import { compareVersions } from './version';
+
+export type NewsIcon = 'friends' | 'shirt' | 'trophy' | 'share' | 'shield' | 'sparkles' | 'wrench' | 'handshake';
+export interface ReleaseNote {
+  icon: NewsIcon;
+  title: string;
+  text: string;
+  /** page ouverte par « Voir » */
+  link?: 'friends' | 'challenges' | 'wardrobe' | 'instances' | 'sharing' | 'partners';
+}
+export interface Release {
+  version: string;
+  /** AAAA-MM-JJ */
+  date: string;
+  notes: ReleaseNote[];
+}
+
+export const releases = (tr: (fr: string) => string): Release[] => [
+  {
+    version: '1.0.0-beta.1',
+    date: '2026-12-17',
+    notes: [
+      { icon: 'shield', title: tr("Bêta fermée"), text: tr("Cette version est réservée aux bêta-testeurs et aux partenaires. Un problème ? Le bouton « Signaler un bug » l’envoie à l’équipe en un clic.") },
+      { icon: 'handshake', title: tr("Serveurs partenaires"), text: tr("Des serveurs choisis par l’équipe Lithavo, en tête de votre liste Multijoueur. Avec le code d’un partenaire, 500 éclats offerts une fois."), link: 'partners' },
+      { icon: 'friends', title: tr("Liste d’amis"), text: tr("Ajoutez un pseudo, l’autre accepte : vous voyez qui joue et sur quel serveur, et vous le rejoignez en un clic. Chacun choisit ce qu’il montre."), link: 'friends' },
+      { icon: 'shirt', title: tr("Tenues visibles entre joueurs Lithavo"), text: tr("Les joueurs Lithavo que vous croisez voient vos cosmétiques, et vous voyez les leurs."), link: 'sharing' },
+      { icon: 'sparkles', title: tr("Émotes visibles entre joueurs Lithavo"), text: tr("Vos émotes apparaissent chez les autres en une à trois secondes."), link: 'sharing' },
+      { icon: 'trophy', title: tr("Défis de la semaine"), text: tr("De nouveaux défis chaque lundi, pour gagner plus d’éclats en jouant."), link: 'challenges' },
+      { icon: 'share', title: tr("Une instance, un code"), text: tr("Partagez la liste de vos mods avec un code de huit caractères : votre ami installe les mêmes en un clic."), link: 'instances' },
+    ],
+  },
+];
+
+export { compareVersions };
+
+/**
+ * Versions à présenter : toutes celles parues après la dernière vue, jusqu'à la version actuelle. Si la dernière
+ * version vue est inconnue (mise à jour depuis une version qui ne l'enregistrait pas), seulement la version actuelle.
+ */
+export function unseenReleases(list: Release[], seen: string, current: string): Release[] {
+  // version vue plus récente que l'actuelle (numérotation reprise à 1.0) : comme une version inconnue
+  if (seen && compareVersions(seen, current) > 0) seen = '';
+  return list.filter((r) => compareVersions(r.version, current) <= 0 && (seen ? compareVersions(r.version, seen) > 0 : r.version === current));
+}

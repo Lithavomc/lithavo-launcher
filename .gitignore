@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-test/
+release/
+.gradle/
+companion-mod/build/
+companion-mod-26/build/
+agent/build/
+resources/companion/*.jar
+*.log
