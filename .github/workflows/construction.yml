@@ -25,7 +25,7 @@ jobs:
           cache: npm
 
       # JDK 25 : exigé par Fabric Loom (mod Lithavo Companion) ; compile aussi l'agent (bytecode Java 8)
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 25

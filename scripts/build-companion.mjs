@@ -47,7 +47,9 @@ function run(dir, props) {
 const mod = path.join(root, 'companion-mod');
 const modVersion = /^mod_version\s*=\s*(\S+)\s*$/m.exec(fs.readFileSync(path.join(mod, 'gradle.properties'), 'utf8'))[1];
 const failed = [];
-for (const v of VERSIONS) {
+// Forge 1.7 à 1.12 en dernier : leur traduction des noms reprend des outils que Fabric Loom a mis dans le cache de
+// Gradle pendant les autres compilations (sur une machine neuve, ce cache est vide au départ).
+for (const v of [...VERSIONS.filter((x) => !isLegacy(x)), ...VERSIONS.filter(isLegacy)]) {
   if (only && !only.includes(v)) continue;
   const t0 = Date.now();
   let r;
