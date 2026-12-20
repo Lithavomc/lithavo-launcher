@@ -39,6 +39,17 @@ pour ses fonctions en ligne facultatives (badge et tenue visibles entre joueurs,
 le service de Lithavo. Tout est décrit dans la politique de confidentialité :
 <https://lithavomc.fr/confidentialite>.
 
+Pendant l'installation, avant le premier démarrage du launcher, une page « Confidentialité » résume ces envois, donne le
+lien vers la politique et propose de couper les deux fonctions actives par défaut : le badge Lithavo (pseudo, tenue et
+présence en partie envoyés au service de Lithavo) et le statut Discord. Le choix est appliqué au premier démarrage et
+reste modifiable dans les Paramètres (`src-tauri/windows/hooks.nsh`, `settings::apply_installer_choice`). La liste
+d'amis est désactivée tant que l'utilisateur ne l'active pas.
+
 Lithavo contacts the services needed for what the user does (Mojang and Microsoft, Modrinth, CurseForge) and, for its
 optional online features (badge and outfit visible between players, friends, instance codes, partners), the Lithavo
 service. Everything is described in the privacy policy: <https://lithavomc.fr/en/confidentialite>.
+
+During installation, before the launcher first starts, a "Privacy" page sums up what is sent, links to the policy and
+offers to turn off the two features that are on by default: the Lithavo badge (name, outfit and in-game presence sent to
+the Lithavo service) and the Discord status. The choice is applied on first start and can be changed in Settings. The
+friends list stays off until the user turns it on.

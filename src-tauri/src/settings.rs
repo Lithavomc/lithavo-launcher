@@ -208,6 +208,49 @@ pub async fn set(patch: Value) -> Result<Value> {
     Ok(cur)
 }
 
+/// Clé de l'application dans le registre (HKCU), celle de l'installateur : « Software\<éditeur>\<produit> ».
+const INSTALLER_KEY: &str = r"Software\Lithavo\Lithavo Launcher";
+
+/// Choix laissé par la page « Confidentialité » de l'installateur (badge Lithavo, statut Discord), sous la forme
+/// `badge=1;discordRpc=0` : appliqué aux réglages au démarrage suivant puis effacé (gardé si l'écriture échoue).
+pub async fn apply_installer_choice() {
+    let Some(raw) = crate::win::reg_str("HKCU", INSTALLER_KEY, "ChoixConfidentialite") else { return };
+    let patch = parse_installer_choice(&raw);
+    if !patch.is_empty() {
+        if let Err(e) = set(Value::Object(patch)).await {
+            eprintln!("[réglages] choix de l'installateur : {e:#}");
+            return;
+        }
+    }
+    crate::win::reg_delete_value(INSTALLER_KEY, "ChoixConfidentialite");
+}
+
+/// `badge=1;discordRpc=0` → `{"badge": true, "discordRpc": false}` (autres clés ignorées).
+fn parse_installer_choice(raw: &str) -> Map<String, Value> {
+    let mut patch = Map::new();
+    for part in raw.split(';') {
+        if let Some((k, v)) = part.split_once('=') {
+            let k = k.trim();
+            if matches!(k, "badge" | "discordRpc") {
+                patch.insert(k.to_string(), Value::Bool(v.trim() == "1"));
+            }
+        }
+    }
+    patch
+}
+
+#[cfg(test)]
+mod installer_choice_tests {
+    use super::*;
+
+    #[test]
+    fn lit_le_choix_de_l_installateur() {
+        assert_eq!(Value::Object(parse_installer_choice("badge=0;discordRpc=1")), json!({ "badge": false, "discordRpc": true }));
+        assert_eq!(Value::Object(parse_installer_choice("badge=1;autre=0;;discordRpc")), json!({ "badge": true }));
+        assert!(parse_installer_choice("").is_empty());
+    }
+}
+
 /// Mémoire totale du PC, en Mo.
 pub fn total_mem_mb() -> u64 {
     let Ok(mut s) = sysinfo::System::new() else { return 8192 };

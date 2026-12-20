@@ -62,6 +62,19 @@ pub fn reg_set_str(path: &str, name: &str, value: &str) -> Result<()> {
     Err(anyhow!("registre indisponible"))
 }
 
+/// Supprime une valeur d'une clé de HKCU.
+pub fn reg_delete_value(path: &str, name: &str) {
+    #[cfg(windows)]
+    {
+        use windows::core::PCWSTR;
+        use windows::Win32::System::Registry::{RegDeleteKeyValueW, HKEY_CURRENT_USER};
+        let (p, n) = (wide(path), wide(name));
+        unsafe {
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(p.as_ptr()), PCWSTR(n.as_ptr()));
+        }
+    }
+}
+
 /// Supprime une clé de HKCU et tout ce qu'elle contient.
 pub fn reg_delete_tree(path: &str) {
     #[cfg(windows)]

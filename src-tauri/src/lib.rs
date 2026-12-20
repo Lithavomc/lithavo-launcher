@@ -99,6 +99,10 @@ pub fn run() {
             tauri::async_runtime::block_on(async {
                 let _ = tokio::fs::create_dir_all(util::p::root()).await;
                 settings::load().await;
+                // choix de la page « Confidentialité » de l'installateur (pas pour un dossier de données d'essai)
+                if std::env::var("LITHAVO_ROOT").map(|r| r.is_empty()).unwrap_or(true) {
+                    settings::apply_installer_choice().await;
+                }
                 if let Err(e) = instances::load_instances().await {
                     eprintln!("[instances] {e:#}");
                 }

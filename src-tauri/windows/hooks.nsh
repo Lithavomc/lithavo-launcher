@@ -68,3 +68,131 @@
     ${EndIf}
   ${EndIf}
 !macroend
+
+; Page « Confidentialité », entre l'installation et la dernière page (exigence de SignPath Foundation : montrer
+; pendant l'installation ce qui est envoyé à des services que l'utilisateur n'a pas choisis, avec de quoi le couper).
+; Rien n'est envoyé avant : le launcher ne démarre qu'à la dernière page. Les cases reprennent les réglages actuels
+; (réinstallation) ; le choix est laissé dans le registre (HKCU, clé de l'application, valeur ChoixConfidentialite)
+; et appliqué aux réglages par le launcher à son démarrage suivant (settings::apply_installer_choice). Page sautée en
+; mode passif (mises à jour) et silencieux : les réglages restent tels quels.
+!include nsDialogs.nsh
+!include LogicLib.nsh
+; dossier qui contient LithavoLauncher (redéfini seulement par l'installateur d'essai de cette page)
+!ifndef LITHAVO_SETTINGS_PARENT
+  !define LITHAVO_SETTINGS_PARENT "$APPDATA"
+!endif
+
+!macro NSIS_HOOK_PREFINISHPAGE
+  Page custom LithavoPrivacyShow LithavoPrivacyLeave
+
+  Var LithavoBadgeBox
+  Var LithavoDiscordBox
+  Var LithavoFile
+  Var LithavoLine
+  Var LithavoPos
+  Var LithavoHandle
+  Var LithavoBadge
+  Var LithavoDiscord
+
+  Function LithavoPrivacyShow
+    ${IfThen} $PassiveMode = 1 ${|} Abort ${|}
+    ; réglages actuels : une option déjà coupée dans le launcher reste décochée
+    StrCpy $LithavoBadge ${BST_CHECKED}
+    StrCpy $LithavoDiscord ${BST_CHECKED}
+    StrCpy $LithavoFile "${LITHAVO_SETTINGS_PARENT}\LithavoLauncher\settings.json"
+    ${IfNot} ${FileExists} $LithavoFile
+      StrCpy $LithavoFile "${LITHAVO_SETTINGS_PARENT}\StrataLauncher\settings.json"
+    ${EndIf}
+    ClearErrors
+    FileOpen $LithavoHandle $LithavoFile r
+    ${IfNot} ${Errors}
+      ${Do}
+        ClearErrors
+        FileRead $LithavoHandle $LithavoLine
+        ${If} ${Errors}
+          ${Break}
+        ${EndIf}
+        ${StrLoc} $LithavoPos $LithavoLine '"badge": false' ">"
+        ${If} $LithavoPos != ""
+          StrCpy $LithavoBadge ${BST_UNCHECKED}
+        ${EndIf}
+        ${StrLoc} $LithavoPos $LithavoLine '"discordRpc": false' ">"
+        ${If} $LithavoPos != ""
+          StrCpy $LithavoDiscord ${BST_UNCHECKED}
+        ${EndIf}
+      ${Loop}
+      FileClose $LithavoHandle
+    ${EndIf}
+
+    ${If} $LANGUAGE = 1036
+      !insertmacro MUI_HEADER_TEXT "Confidentialité" "Ce que Lithavo envoie sur Internet, et ce que vous pouvez couper."
+    ${Else}
+      !insertmacro MUI_HEADER_TEXT "Privacy" "What Lithavo sends over the Internet, and what you can turn off."
+    ${EndIf}
+    nsDialogs::Create 1018
+    Pop $LithavoLine
+    ${If} $LithavoLine == error
+      Abort
+    ${EndIf}
+
+    ${If} $LANGUAGE = 1036
+      ${NSD_CreateLabel} 0 0 100% 44u "Pour fonctionner, Lithavo contacte notamment Microsoft et Mojang (votre compte et le jeu), les sites des mods et des loaders (Modrinth, CurseForge, Fabric, Forge…) et lithavomc.fr (mises à jour). Les deux options ci-dessous envoient en plus des données vous concernant. Vous pourrez les changer à tout moment dans les Réglages du launcher."
+    ${Else}
+      ${NSD_CreateLabel} 0 0 100% 44u "To work, Lithavo contacts Microsoft and Mojang (your account and the game), mod and loader sites (Modrinth, CurseForge, Fabric, Forge…) and lithavomc.fr (updates). The two options below also send data about you. You can change them at any time in the launcher's Settings."
+    ${EndIf}
+    Pop $LithavoLine
+
+    ${If} $LANGUAGE = 1036
+      ${NSD_CreateCheckbox} 0 50u 100% 28u "Badge Lithavo : envoyer mon pseudo Minecraft, ma tenue et ma présence en partie au serveur de Lithavo, pour les montrer aux autres joueurs Lithavo"
+    ${Else}
+      ${NSD_CreateCheckbox} 0 50u 100% 28u "Lithavo badge: send my Minecraft name, my outfit and when I'm playing to the Lithavo server, to show them to other Lithavo players"
+    ${EndIf}
+    Pop $LithavoBadgeBox
+    ${NSD_AddStyle} $LithavoBadgeBox 0x00002000 ; BS_MULTILINE
+    ${NSD_SetState} $LithavoBadgeBox $LithavoBadge
+
+    ${If} $LANGUAGE = 1036
+      ${NSD_CreateCheckbox} 0 84u 100% 20u "Statut Discord : montrer le jeu en cours sur mon profil Discord"
+    ${Else}
+      ${NSD_CreateCheckbox} 0 84u 100% 20u "Discord status: show the game I'm playing on my Discord profile"
+    ${EndIf}
+    Pop $LithavoDiscordBox
+    ${NSD_AddStyle} $LithavoDiscordBox 0x00002000 ; BS_MULTILINE
+    ${NSD_SetState} $LithavoDiscordBox $LithavoDiscord
+
+    ${If} $LANGUAGE = 1036
+      ${NSD_CreateLink} 0 116u 100% 12u "Lire la politique de confidentialité"
+    ${Else}
+      ${NSD_CreateLink} 0 116u 100% 12u "Read the privacy policy"
+    ${EndIf}
+    Pop $LithavoLine
+    ${NSD_OnClick} $LithavoLine LithavoPrivacyOpen
+
+    nsDialogs::Show
+  FunctionEnd
+
+  Function LithavoPrivacyOpen
+    Pop $LithavoLine
+    ${If} $LANGUAGE = 1036
+      ExecShell "open" "https://lithavomc.fr/confidentialite"
+    ${Else}
+      ExecShell "open" "https://lithavomc.fr/en/confidentialite"
+    ${EndIf}
+  FunctionEnd
+
+  Function LithavoPrivacyLeave
+    ${NSD_GetState} $LithavoBadgeBox $LithavoBadge
+    ${NSD_GetState} $LithavoDiscordBox $LithavoDiscord
+    ${If} $LithavoBadge == ${BST_CHECKED}
+      StrCpy $LithavoLine "badge=1"
+    ${Else}
+      StrCpy $LithavoLine "badge=0"
+    ${EndIf}
+    ${If} $LithavoDiscord == ${BST_CHECKED}
+      StrCpy $LithavoLine "$LithavoLine;discordRpc=1"
+    ${Else}
+      StrCpy $LithavoLine "$LithavoLine;discordRpc=0"
+    ${EndIf}
+    WriteRegStr HKCU "${MANUPRODUCTKEY}" "ChoixConfidentialite" $LithavoLine
+  FunctionEnd
+!macroend
