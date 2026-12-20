@@ -266,7 +266,7 @@ export const api = {
     me: (fresh?: boolean) => call<RoleInfo>('roles.me', fresh),
   },
   partners: {
-    list: () => call<{ bonus: number; partners: PartnerView[] }>('partners.list'),
+    list: (fresh?: boolean) => call<{ bonus: number; partners: PartnerView[] }>('partners.list', fresh),
     redeem: (code: string) => call<{ bonus: number; partner: string; shop: ShopState }>('partners.redeem', code),
     visit: (slug: string) => call<void>('partners.visit', slug),
     sheet: (action?: '' | 'save' | 'cancel', sheet?: PartnerSheet, logoPath?: string, bannerPath?: string) => call<PartnerSpace>('partners.sheet', action, sheet, logoPath, bannerPath),

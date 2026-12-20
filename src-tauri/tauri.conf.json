@@ -1,0 +1,76 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Lithavo Launcher",
+  "mainBinaryName": "Lithavo Launcher",
+  "version": "../package.json",
+  "identifier": "com.lithavo.launcher",
+  "build": {
+    "frontendDist": "../dist/renderer",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npx vite",
+    "beforeBuildCommand": "node scripts/donnees-rust.mjs && npx vite build"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": null,
+      "freezePrototype": false
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "../resources/icon.ico"
+    ],
+    "resources": {
+      "../resources/lithavo-agent.jar": "lithavo-agent.jar",
+      "../resources/companion/": "companion/",
+      "../resources/icon.ico": "icon.ico"
+    },
+    "publisher": "Lithavo",
+    "copyright": "© 2026 Lithavo. Tous droits réservés.",
+    "category": "Game",
+    "shortDescription": "Launcher Minecraft: Java Edition pour Windows",
+    "fileAssociations": [
+      {
+        "ext": [
+          "mrpack"
+        ],
+        "name": "Modpack Modrinth",
+        "description": "Modpack Modrinth",
+        "role": "Viewer"
+      }
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "French",
+          "English"
+        ],
+        "displayLanguageSelector": false,
+        "installerIcon": "../build/icon.ico",
+        "sidebarImage": "../build/installerSidebar.bmp",
+        "headerImage": "../build/installerHeader.bmp",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "lithavomc"
+        ]
+      }
+    }
+  }
+}

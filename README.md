@@ -17,9 +17,21 @@ Lithavo est un launcher Minecraft: Java Edition pour Windows, en français ou en
 - la sécurité et l'entretien : vérification des mods avant lancement, recherche de fractureiser, sauvegardes automatiques des mondes, nettoyage du disque ;
 - le confort : statistiques de jeu, serveurs favoris, statut Discord, notifications Windows, rappel de pause, raccourcis Bureau, import depuis d'autres launchers, mises à jour du launcher.
 
-Stack : Electron 45, React 19 et TypeScript. Le processus principal est bundlé avec esbuild, l'interface avec Vite. L'agent du Menu Lithavo est en Java 8. Le mod Lithavo Companion existe pour chaque famille de versions, en Fabric, Forge et NeoForge (Java 8 à 25 selon la version du jeu).
+Stack : Rust (Tauri 2) pour le launcher actuel, React 19 et TypeScript pour l'interface (Vite). L'ancienne version Electron 45 (processus principal en TypeScript, bundlé avec esbuild) est encore dans `src/main` et partage la même interface. L'agent du Menu Lithavo est en Java 8. Le mod Lithavo Companion existe pour chaque famille de versions, en Fabric, Forge et NeoForge (Java 8 à 25 selon la version du jeu).
 
 ![Accueil](docs/captures/accueil.png)
+
+## Code source libre
+
+Le launcher est un logiciel libre sous licence **GPL-3.0** (voir `LICENSE`) : vous pouvez lire, modifier et redistribuer son code, à condition que toute version modifiée que vous distribuez reste sous la même licence, avec son code source.
+
+- **Ce dépôt** contient tout le launcher : l'application (`src-tauri/`, `src/`), l'agent du Menu Lithavo (`agent/`) et le mod Lithavo Companion (`companion-mod/`, `companion-mod-26/`), cosmétiques et émotes compris.
+- **Il ne contient pas** l'API, le site, le serveur, le bot Discord ni le logiciel d'administration de Lithavo. Ils ne sont pas libres. Le launcher fonctionne sans eux (les fonctions en ligne sont alors désactivées), et `docs/API.md` décrit tout ce qu'il attend d'un serveur, pour que chacun puisse héberger le sien.
+- **Le nom « Lithavo » et le logo** ne sont pas couverts par la licence : une version modifiée distribuée doit porter son propre nom et utiliser ses propres identifiants (voir `MARQUE.md` et « Distribuer Lithavo »).
+- **Signature du code :** voir `CODE_SIGNING_POLICY.md`. **Confidentialité :** <https://lithavomc.fr/confidentialite>.
+- Les contributions sont les bienvenues par pull request. En proposant une contribution, vous acceptez qu'elle soit publiée sous la même licence.
+
+*English: the launcher is free software under GPL-3.0. Lithavo's API, website and server are not part of this repository and are not open source; `docs/API.md` describes the interface so you can host your own. The Lithavo name and logo are not covered by the licence (see `MARQUE.md`).*
 
 ## Installation
 
@@ -61,9 +73,16 @@ npm run typecheck  # vérification TypeScript
 npm run dist       # génère l'installateur et la version portable dans release/ (voir « Distribuer Lithavo »)
 ```
 
+Le launcher actuel est en Rust (`src-tauri/`, Tauri 2). Il faut en plus Rust stable (<https://rustup.rs>) et les outils de compilation C++ de Visual Studio (« Développement Desktop en C++ ») :
+
+```powershell
+npm install
+npm run dist:rust  # interface, moteur Rust et installateur Windows dans release-rust/ (rien n'est envoyé)
+```
+
 > **Chemins longs :** NSIS, l'outil qui crée l'installateur, ne gère pas les chemins de plus de 260 caractères. Si le projet est dans un dossier très profond, lancez `npm run dist` depuis un chemin court, par exemple `C:\dev\lithavo`. Vous pouvez aussi utiliser un lecteur virtuel temporaire (`subst X: <dossier du projet>`).
 
-**Composants Java.** Ils sont livrés compilés dans `resources/` : aucun JDK n'est nécessaire pour construire le launcher. Si vous modifiez leur code, recompilez-les :
+**Composants Java.** Ce dépôt ne contient pas leurs fichiers compilés (`resources/lithavo-agent.jar`, `resources/companion/`) : compilez-les une fois avant de construire le launcher (GitHub Actions le fait à chaque construction). Sans eux, le launcher fonctionne, mais sans Menu Lithavo en jeu ni cosmétiques :
 
 ```powershell
 # Agent du Menu Lithavo (agent/) : JDK 9 ou plus récent, bytecode Java 8 (testé avec les JDK 21 et 25)
@@ -93,12 +112,15 @@ npm run companion -- --gradle="C:\chemin\vers\gradle\bin\gradle.bat" --jdk="C:\c
 
 ## Distribuer Lithavo
 
-Les réglages de distribution sont dans `lithavo.config.json`, à la racine du projet. Ils sont intégrés au launcher au moment de la construction (`npm run build` ou `npm run dist`). Une variable d'environnement du même nom les remplace le temps d'une construction (`LITHAVO_MS_CLIENT_ID`, `LITHAVO_UPDATE_URL`, `LITHAVO_DISCORD_CLIENT_ID`).
+Les réglages de distribution sont dans `lithavo.config.json`, à la racine du projet. Ils sont intégrés au launcher au moment de la construction (`npm run build`, `npm run dist` ou `npm run dist:rust`). Une variable d'environnement du même nom les remplace le temps d'une construction (`LITHAVO_MS_CLIENT_ID`, `LITHAVO_UPDATE_URL`, `LITHAVO_DISCORD_CLIENT_ID`, `LITHAVO_API_URL`).
+
+Le fichier du dépôt contient les identifiants de Lithavo, utilisés par les versions officielles. **Pour distribuer votre propre version, remplacez-les tous par les vôtres** : application Microsoft, application Discord, adresse des mises à jour et API (laissez `apiUrl` vide si vous n'en avez pas ; voir `docs/API.md`).
 
 ```json
 {
   "msClientId": "00000000-0000-0000-0000-000000000000",
   "updateUrl": "https://exemple.fr/lithavo/",
+  "apiUrl": "https://exemple.fr/api/index.php",
   "discordClientId": "000000000000000000"
 }
 ```
@@ -564,4 +586,4 @@ Lithavo n'est ni affilié ni approuvé par Mojang Studios ou Microsoft. Minecraf
 - Les mods proviennent des API officielles de Modrinth et de CurseForge et restent la propriété de leurs auteurs.
 - Le panorama, le logo, les boutons et les cosmétiques de Lithavo sont originaux et générés par le code.
 - Les licences des bibliothèques intégrées sont listées dans `dist/THIRD_PARTY_NOTICES.txt`. Ce fichier est inclus dans l'application.
-- Le code de Lithavo n'est pas libre : il est visible pour être vérifié, tous droits réservés (voir `LICENSE`).
+- Le code du launcher est libre, sous licence GPL-3.0 (voir `LICENSE`). Le nom et le logo Lithavo n'en font pas partie (voir `MARQUE.md`). L'API, le site et le serveur de Lithavo ne sont pas dans ce dépôt et ne sont pas libres.

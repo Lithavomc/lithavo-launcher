@@ -760,11 +760,16 @@ export default function Partners() {
   const [data, setData] = useState<{ bonus: number; partners: PartnerView[] } | null>(null);
   const [error, setError] = useState('');
   const [join, setJoin] = useState<PartnerView | null>(null);
+  // à chaque ouverture : liste et rôle relus tout de suite (un partenaire ajouté ou un rôle donné apparaît sans attendre)
   useEffect(() => {
     api.partners
-      .list()
+      .list(true)
       .then(setData)
       .catch((e) => setError(e?.message || String(e)));
+    api.roles
+      .me(true)
+      .then((role) => useStore.setState({ role }))
+      .catch(() => {});
   }, []);
   // lien « Rejoindre » du site (lithavomc://rejoindre/…) : la fenêtre du serveur s'ouvre, le joueur confirme
   const asked = route.page === 'partners' ? route.join : undefined;
@@ -775,7 +780,8 @@ export default function Partners() {
     else toast({ type: 'error', title: tr("Serveur introuvable"), message: tr("Ce serveur ne fait pas (ou plus) partie des partenaires Lithavo.") });
     useStore.setState({ route: { page: 'partners' } });
   }, [asked, data]);
-  const mine = role?.role === 'partner' || (role?.role === 'admin' && !!role.partner);
+  // un administrateur peut aussi créer et tenir la fiche de son propre serveur
+  const mine = role?.role === 'partner' || role?.role === 'admin';
   return (
     <div className="page-inner">
       <div className="page-head">

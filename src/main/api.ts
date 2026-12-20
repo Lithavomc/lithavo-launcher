@@ -157,7 +157,7 @@ export function buildApi(getWin: () => BrowserWindow | null): Record<string, Han
     // ---------------------------------------------------------------- rôles et partenaires
     'roles.me': (fresh?: boolean) => roles.myRole(!!fresh),
     'beta.access': (fresh?: boolean) => betaAccess(!!fresh),
-    'partners.list': () => roles.partnersView(),
+    'partners.list': (fresh?: boolean) => roles.partnersView(!!fresh),
     'partners.redeem': async (code: string) => {
       const r = await roles.redeemCode(String(code));
       return { ...r, shop: await addPartnerBonus(r.bonus, r.partner) };

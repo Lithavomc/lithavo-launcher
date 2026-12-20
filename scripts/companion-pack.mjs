@@ -16,14 +16,14 @@ const DESCRIPTION = 'Ajouté par Lithavo Launcher : cosmétiques et émotes cré
 const DATE = '2026-01-01T00:00:00Z';
 
 const fabricJson = (version, minecraft, java) => JSON.stringify({
-  schemaVersion: 1, id: ID, version, name: 'Lithavo Companion', description: DESCRIPTION, authors: ['Lithavo'], license: 'All-Rights-Reserved', environment: 'client',
+  schemaVersion: 1, id: ID, version, name: 'Lithavo Companion', description: DESCRIPTION, authors: ['Lithavo'], license: 'GPL-3.0-only', environment: 'client',
   entrypoints: { client: ['lithavo.companion.FabricEntry'] }, mixins: ['lithavo_companion.mixins.json'],
   depends: { fabricloader: '>=0.12.0', minecraft, java: `>=${java}` },
 }, null, 2);
 
 const modsToml = (version, forge) => `modLoader="javafml"
 loaderVersion="[1,)"
-license="All Rights Reserved"
+license="GPL-3.0-only"
 ${forge ? 'clientSideOnly=true\n' : ''}
 [[mods]]
 modId="${ID}"

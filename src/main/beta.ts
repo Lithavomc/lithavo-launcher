@@ -13,17 +13,18 @@ import { getSettings } from './settings';
 import { tr } from './i18n';
 
 export const BETA_BUILD = isBeta(APP_VERSION);
+/** La bêta fermée ne concerne que les versions construites avec une API (celles de Lithavo). */
+const gated = () => BETA_BUILD && !!badgeApi();
 const GRACE = 7 * 86400_000;
 const FRESH = 10 * 60_000;
 
 export async function betaAccess(fresh = false): Promise<BetaAccess> {
-  if (!BETA_BUILD) return { state: 'open' };
+  if (!gated()) return { state: 'open' };
   const id = getSettings().activeAccountId ?? '';
   const acc = id ? getAccount(id) : undefined;
   if (!acc || acc.type !== 'msa') return { state: 'signin' };
   const known = roleOf(id);
   if (!fresh && known.role && Date.now() - known.at < FRESH) return { state: 'open', name: acc.username };
-  if (!badgeApi()) return { state: 'offline', name: acc.username };
   try {
     const r = rememberMe(id, await socialCall('me', {}, acc));
     return r.role ? { state: 'open', name: acc.username } : { state: 'denied', name: acc.username };
@@ -34,7 +35,7 @@ export async function betaAccess(fresh = false): Promise<BetaAccess> {
 
 /** Sans appel réseau : la bêta est-elle ouverte pour le compte actif ? (lancement d'une partie) */
 export function assertBetaOpen() {
-  if (!BETA_BUILD) return;
+  if (!gated()) return;
   const id = getSettings().activeAccountId ?? '';
   const r = roleOf(id);
   if (getAccount(id)?.type !== 'msa' || !r.role || Date.now() - r.at > GRACE) {

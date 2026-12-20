@@ -1,0 +1,60 @@
+# Construction publique de l'installateur Windows, à partir du code de ce dépôt uniquement.
+# C'est le seul installateur qui pourra être envoyé à la signature (voir CODE_SIGNING_POLICY.md).
+name: Construction
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # JDK 25 : exigé par Fabric Loom (mod Lithavo Companion) ; compile aussi l'agent (bytecode Java 8)
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.3'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Agent du Menu Lithavo
+        run: npm run agent -- "--jdk=$env:JAVA_HOME"
+
+      - name: Mod Lithavo Companion (toutes les versions du jeu)
+        run: npm run companion -- "--jdk=$env:JAVA_HOME"
+
+      - name: Interface, moteur Rust et installateur
+        run: npm run dist:rust
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lithavo-windows
+          path: |
+            release-rust/*.exe
+            release-rust/*.yml
+          if-no-files-found: error
+
+      # Signature : à ajouter quand SignPath Foundation aura accepté le projet (action
+      # signpath/github-action-submit-signing-request, jeton dans les secrets du dépôt, approbation manuelle).

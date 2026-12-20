@@ -21,6 +21,14 @@ export interface Release {
 
 export const releases = (tr: (fr: string) => string): Release[] => [
   {
+    version: '1.0.0-beta.3',
+    date: '2026-12-18',
+    notes: [
+      { icon: 'sparkles', title: tr("Lithavo passe à Rust"), text: tr("Le launcher a été réécrit en Rust : son installateur pèse 8 Mo au lieu de 120 Mo. Vos instances, comptes, cosmétiques et réglages sont repris tels quels.") },
+      { icon: 'wrench', title: tr("Raccourcis repris"), text: tr("Les raccourcis du bureau, du menu Démarrer et de la barre des tâches qui menaient à l’ancienne version ouvrent maintenant la nouvelle.") },
+    ],
+  },
+  {
     version: '1.0.0-beta.1',
     date: '2026-12-17',
     notes: [

@@ -60,12 +60,15 @@ export function cleanGame(g: any): PartnerGame | undefined {
 /** Dossier de l'API (sans index.php) : les fichiers « direct » y sont servis sans PHP. */
 const apiBase = () => badgeApi().replace(/[?#].*$/, '').replace(/[^/]*$/, '');
 
-/** Liste publique des partenaires actifs, vérifiée champ par champ (rien n'est affiché sans contrôle). */
-export async function partners(): Promise<{ partners: Partner[]; bonus: number }> {
+/**
+ * Liste publique des partenaires actifs, vérifiée champ par champ (rien n'est affiché sans contrôle). fresh : relue tout
+ * de suite (page Partenaires) ; sinon gardée dix minutes (liste Multijoueur du jeu).
+ */
+export async function partners(fresh = false): Promise<{ partners: Partner[]; bonus: number }> {
   if (!badgeApi()) return { partners: [], bonus: 0 };
   let data: any;
   try {
-    data = await cachedJson(`${apiBase()}direct/partenaires.json`, 10 * 60_000);
+    data = await cachedJson(`${apiBase()}direct/partenaires.json`, fresh ? 0 : 10 * 60_000);
   } catch {
     // hébergement où ce dossier n'est pas servi : même contenu par l'API
     data = await apiCall('partners', {});
@@ -127,8 +130,8 @@ export function partnerBanner(banner: string | undefined): Promise<string> {
 }
 
 /** Liste des partenaires avec leurs logos et bannières, pour l'interface. */
-export async function partnersView() {
-  const { partners: list, bonus } = await partners();
+export async function partnersView(fresh = false) {
+  const { partners: list, bonus } = await partners(fresh);
   return { bonus, partners: await Promise.all(list.map(async (p) => ({ ...p, logo: await partnerLogo(p.logo), banner: await partnerBanner(p.banner) }))) };
 }
 

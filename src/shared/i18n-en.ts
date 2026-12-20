@@ -2239,4 +2239,8 @@ export const EN: Record<string, string> = {
   "bêta {0}": "beta {0}",
   "Pas encore publiée : en attente de validation.": "Not published yet: waiting for approval.",
   "Modifier la proposition": "Edit the submission",
+  "Lithavo passe à Rust": "Lithavo moves to Rust",
+  "Le launcher a été réécrit en Rust : son installateur pèse 8 Mo au lieu de 120 Mo. Vos instances, comptes, cosmétiques et réglages sont repris tels quels.": "The launcher has been rewritten in Rust: its installer weighs 8 MB instead of 120 MB. Your instances, accounts, cosmetics and settings carry over as they are.",
+  "Raccourcis repris": "Shortcuts carried over",
+  "Les raccourcis du bureau, du menu Démarrer et de la barre des tâches qui menaient à l’ancienne version ouvrent maintenant la nouvelle.": "Desktop, Start menu and taskbar shortcuts that led to the old version now open the new one.",
 };
