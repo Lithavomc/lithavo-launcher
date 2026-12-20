@@ -1,7 +1,7 @@
 {
   "name": "lithavo-launcher",
   "productName": "Lithavo Launcher",
-  "version": "1.0.0-beta.3",
+  "version": "1.0.0-beta.4",
   "description": "Launcher Minecraft moderne : instances, mods, modpacks, Fabric/Quilt/Forge/NeoForge.",
   "author": "Lithavo",
   "license": "GPL-3.0-only",

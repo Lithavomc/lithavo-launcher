@@ -1,6 +1,6 @@
 [package]
 name = "lithavo-launcher"
-version = "1.0.0-beta.3"
+version = "1.0.0-beta.4"
 description = "Lithavo Launcher, launcher Minecraft: Java Edition pour Windows"
 edition = "2021"
 publish = false

@@ -21,6 +21,15 @@ export interface Release {
 
 export const releases = (tr: (fr: string) => string): Release[] => [
   {
+    version: '1.0.0-beta.4',
+    date: '2026-12-20',
+    notes: [
+      { icon: 'wrench', title: tr("Mods incompatibles signalés"), text: tr("Quand un mod n’arrive pas à modifier le jeu ou un autre mod pendant la partie, Lithavo vous dit lequel et avec quel mod, au lieu de laisser une fonction sans effet et sans explication.") },
+      { icon: 'shield', title: tr("Confidentialité dès l’installation"), text: tr("L’installateur résume ce que Lithavo envoie sur Internet et vous laisse couper le badge et le statut Discord avant le premier démarrage.") },
+      { icon: 'share', title: tr("Code source public"), text: tr("Le code du launcher est maintenant public, sous licence GPL-3.0, sur GitHub : chacun peut vérifier ce qu’il fait.") },
+    ],
+  },
+  {
     version: '1.0.0-beta.3',
     date: '2026-12-18',
     notes: [

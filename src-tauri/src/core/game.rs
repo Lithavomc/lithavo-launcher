@@ -92,6 +92,7 @@ async fn pump<R: tokio::io::AsyncRead + Unpin>(mut r: R, id: String, is_err: boo
         let text = String::from_utf8_lossy(&pending[..valid]).to_string();
         pending.drain(..valid);
         let lines = parser.lock().unwrap().feed(&text, is_err);
+        super::modwatch::scan(&id, &lines);
         push_lines(&id, lines);
     }
 }
@@ -99,6 +100,7 @@ async fn pump<R: tokio::io::AsyncRead + Unpin>(mut r: R, id: String, is_err: boo
 pub fn start_game(o: StartOptions) -> std::io::Result<Option<u32>> {
     let id = o.instance_id.clone();
     LOGS.lock().unwrap().insert(id.clone(), vec![]);
+    super::modwatch::start(&id, &o.cwd);
     push_lines(&id, o.header.iter().map(|t| LogLine::new("INFO", Some("Lithavo"), t.clone())).collect());
     // javaw.exe n'ouvre pas de console : on le préfère même si un java.exe a été choisi.
     let mut java = o.java.clone();
@@ -122,6 +124,7 @@ pub fn start_game(o: StartOptions) -> std::io::Result<Option<u32>> {
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
+            super::modwatch::stop(&id);
             push_lines(&id, vec![LogLine::new("ERROR", Some("Lithavo"), tr!("Impossible de démarrer Java : {0}", e))]);
             let diagnosis = diagnose(&get_logs(&id), "", None, o.java_major);
             bus::emit("game-state", json!({ "instanceId": id, "running": false, "exitCode": null, "crashed": true, "diagnosis": diagnosis }));
@@ -157,6 +160,7 @@ pub fn start_game(o: StartOptions) -> std::io::Result<Option<u32>> {
             push_lines(&id, vec![LogLine::new("ERROR", Some("Lithavo"), tr!("Impossible de démarrer Java : {0}", e))]);
         }
         RUNNING.lock().unwrap().remove(&id);
+        super::modwatch::stop(&id);
         let was_killed = *killed.lock().unwrap();
         let play_time = (now_ms().saturating_sub(started_at) + 500) / 1000;
         let crashed = !was_killed && (status.is_err() || code.map(|c| c != 0).unwrap_or(false));
