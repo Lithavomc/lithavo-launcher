@@ -1,5 +1,9 @@
 # Construction publique de l'installateur Windows, à partir du code de ce dépôt uniquement.
 # C'est le seul installateur qui pourra être envoyé à la signature (voir CODE_SIGNING_POLICY.md).
+#
+# 1. lots      : répartit les versions de Minecraft (scripts/companion-versions.mjs) ;
+# 2. companion : compile le mod Lithavo Companion, un lot par machine, en parallèle ;
+# 3. windows   : réunit les lots, puis construit l'interface, le moteur Rust et l'installateur.
 name: Construction
 
 on:
@@ -13,9 +17,83 @@ permissions:
   contents: read
 
 jobs:
-  windows:
+  lots:
+    name: Répartition
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lots: ${{ steps.lots.outputs.lots }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - id: lots
+        run: |
+          lots="$(node scripts/companion-versions.mjs)"
+          echo "lots=$lots" >> "$GITHUB_OUTPUT"
+
+  companion:
+    name: Mods ${{ matrix.nom }}
+    needs: lots
     runs-on: windows-latest
-    timeout-minutes: 150
+    timeout-minutes: 60
+    strategy:
+      # un lot en échec n'arrête pas les autres : il suffit ensuite de relancer celui-là (« Re-run failed jobs »)
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.lots.outputs.lots) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # JDK 25 : exigé par Fabric Loom
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Le cache de Loom (jeu décompressé et traduit : plus de 200 Mo par version) dépasserait à lui seul la place
+      # accordée au dépôt ; il est refait à chaque fois.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.3'
+          gradle-home-cache-excludes: |
+            caches/build-cache-1
+            caches/keyrings
+            caches/fabric-loom
+
+      # sans npm ci : ces scripts n'utilisent que Node
+      - name: Mod Lithavo Companion
+        run: node scripts/build-companion.mjs "--jdk=$env:JAVA_HOME" "--only=${{ matrix.versions }}"
+
+      - name: Journaux de Gradle
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: journaux-${{ matrix.lot }}
+          path: companion-mod/build/journaux/
+          if-no-files-found: ignore
+          overwrite: true
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: companion-${{ matrix.lot }}
+          path: resources/companion/
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  windows:
+    name: Installateur
+    needs: companion
+    runs-on: windows-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -24,15 +102,11 @@ jobs:
           node-version: 22
           cache: npm
 
-      # JDK 25 : exigé par Fabric Loom (mod Lithavo Companion) ; compile aussi l'agent (bytecode Java 8)
+      # JDK 25 : compile l'agent (bytecode Java 8)
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 25
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.9.3'
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -42,19 +116,26 @@ jobs:
       - name: Agent du Menu Lithavo
         run: npm run agent -- "--jdk=$env:JAVA_HOME"
 
-      - name: Mod Lithavo Companion (toutes les versions du jeu)
-        run: npm run companion -- "--jdk=$env:JAVA_HOME"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: companion-*
+          path: companion-lots
+
+      # s'arrête s'il manque une seule version : pas d'installateur incomplet
+      - name: Mods Lithavo Companion réunis
+        run: node scripts/companion-fusion.mjs companion-lots
 
       - name: Interface, moteur Rust et installateur
         run: npm run dist:rust
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: lithavo-windows
           path: |
             release-rust/*.exe
             release-rust/*.yml
           if-no-files-found: error
+          overwrite: true
 
       # Signature : à ajouter quand SignPath Foundation aura accepté le projet (action
       # signpath/github-action-submit-signing-request, jeton dans les secrets du dépôt, approbation manuelle).

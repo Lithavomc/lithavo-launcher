@@ -65,6 +65,35 @@ async function download(url, file) {
   return file;
 }
 
+/**
+ * Range les jars dans `outDir` : un contenu identique n'est écrit qu'une fois, sous le nom de la première version qui le
+ * donne (d'où l'importance de l'ordre des appels). Sert à la compilation et à la fusion des lots (companion-fusion.mjs).
+ */
+export function jarStore(outDir) {
+  const index = {};
+  const byHash = new Map();
+  return {
+    index,
+    add(loader, v, bytes) {
+      const h = sha1(bytes);
+      let name = byHash.get(h);
+      if (!name) {
+        name = `${loader}-${v.replace('+', '')}.jar`;
+        byHash.set(h, name);
+        fs.writeFileSync(path.join(outDir, name), bytes);
+      }
+      (index[loader] ??= {})[v] = name;
+    },
+    /** Écrit index.json (loader → version du jeu → fichier) et affiche le résumé. */
+    finish(modVersion) {
+      fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify({ version: modVersion, jars: index }, null, 1));
+      const total = [...byHash.values()].reduce((s, f) => s + fs.statSync(path.join(outDir, f)).size, 0);
+      for (const [l, m] of Object.entries(index)) console.log(`${l} : ${Object.keys(m).join(', ')}`);
+      console.log(`${byHash.size} jars, ${Math.round(total / 1024)} Ko`);
+    },
+  };
+}
+
 /** Outils de traduction des noms, pris dans le cache de Gradle (dépendances de Fabric Loom). */
 export function remapTools(home) {
   const modules = path.join(home, 'caches/modules-2/files-2.1');
@@ -90,8 +119,8 @@ export async function packageJars({ root, jdk, modVersion, versions, home }) {
   const loom = path.join(home, 'caches/fabric-loom');
   const tools = remapTools(home);
 
-  const index = {};
-  const byHash = new Map();
+  const store = jarStore(outDir);
+  const { index } = store;
   const make = (loader, v, source, files, drop) => {
     const dir = path.join(work, `${loader}-${v}`);
     fs.mkdirSync(dir, { recursive: true });
@@ -106,15 +135,7 @@ export async function packageJars({ root, jdk, modVersion, versions, home }) {
     fs.writeFileSync(manifest, `${isLegacy(v) ? '' : 'MixinConfigs: lithavo_companion.mixins.json\n'}Implementation-Version: ${modVersion}\n`);
     const tmp = path.join(work, 'out.jar');
     execFileSync(jar, ['--create', '--file', tmp, '--manifest', manifest, `--date=${DATE}`, '-C', dir, '.']);
-    const bytes = fs.readFileSync(tmp);
-    const h = sha1(bytes);
-    let name = byHash.get(h);
-    if (!name) {
-      name = `${loader}-${v.replace('+', '')}.jar`;
-      byHash.set(h, name);
-      fs.writeFileSync(path.join(outDir, name), bytes);
-    }
-    (index[loader] ??= {})[v] = name;
+    store.add(loader, v, fs.readFileSync(tmp));
   };
   const entry = (n) => `lithavo/companion/${n}Entry.class`;
   for (const v of versions) {
@@ -170,9 +191,6 @@ export async function packageJars({ root, jdk, modVersion, versions, home }) {
       if (v === '1.20.1') (index.neoforge ??= {})[v] = index.forge[v];
     }
   }
-  fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify({ version: modVersion, jars: index }, null, 1));
   fs.rmSync(work, { recursive: true, force: true });
-  const total = [...byHash.values()].reduce((s, f) => s + fs.statSync(path.join(outDir, f)).size, 0);
-  for (const [l, m] of Object.entries(index)) console.log(`${l} : ${Object.keys(m).join(', ')}`);
-  console.log(`${byHash.size} jars, ${Math.round(total / 1024)} Ko`);
+  store.finish(modVersion);
 }
