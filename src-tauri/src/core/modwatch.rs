@@ -4,14 +4,16 @@
 //! Exemple réel : Flashback Extras 1.3.3 avec Flashback 0.50.0 (Minecraft 26.3). Flashback Extras modifie une fonction
 //! que Flashback 0.50.0 a changée ; à l'ouverture d'un replay, Flashback abandonne et revient à l'écran titre sans
 //! aucun message. Le joueur ne pouvait pas deviner quel mod était en cause.
-use serde_json::json;
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 use super::game::{is_running, push_lines};
 use super::launch::LogLine;
+use crate::content::classfile::missing_member;
 use crate::content::modcheck::{read_mod_info_sync, ModInfo};
+use crate::content::repair;
 use crate::content::zip::ZipRead;
 use crate::tr;
 use crate::util::bus;
@@ -57,8 +59,22 @@ pub fn scan(id: &str, lines: &[LogLine]) {
             }
             w.game_dir.clone()
         };
-        let id = id.to_string();
-        tauri::async_runtime::spawn(async move { report(id, game_dir, mod_id, class).await });
+        let (id, text) = (id.to_string(), l.text.clone());
+        tauri::async_runtime::spawn(async move { report(id, game_dir, mod_id, class, text).await });
+    }
+}
+
+/// Mod installé : nom, version et fichier.
+#[derive(Debug, PartialEq)]
+pub struct ModRef {
+    pub name: String,
+    pub version: Option<String>,
+    pub file: String,
+}
+
+impl From<ModInfo> for ModRef {
+    fn from(i: ModInfo) -> ModRef {
+        ModRef { file: repair::file_of(&i.file), name: i.name, version: i.version }
     }
 }
 
@@ -66,7 +82,7 @@ pub fn scan(id: &str, lines: &[LogLine]) {
 #[derive(Debug, PartialEq)]
 pub enum Owner {
     Minecraft,
-    Mod(String, Option<String>),
+    Mod(ModRef),
     Unknown,
 }
 
@@ -83,9 +99,9 @@ fn has_id(info: &ModInfo, mod_id: &str) -> bool {
 }
 
 /// Nom et version du mod en cause, et propriétaire de la classe visée (lecture des jars du dossier mods).
-pub fn identify(game_dir: &Path, mod_id: &str, class: &str) -> (Option<(String, Option<String>)>, Owner) {
+pub fn identify(game_dir: &Path, mod_id: &str, class: &str) -> (Option<ModRef>, Owner) {
     let jars = mod_jars(game_dir);
-    let culprit = jars.iter().filter_map(|p| read_mod_info_sync(p).ok()).find(|i| has_id(i, mod_id)).map(|i| (i.name, i.version));
+    let culprit = jars.iter().filter_map(|p| read_mod_info_sync(p).ok()).find(|i| has_id(i, mod_id)).map(ModRef::from);
     let owner = if class.starts_with("net.minecraft.") || class.starts_with("com.mojang.") {
         Owner::Minecraft
     } else {
@@ -94,7 +110,7 @@ pub fn identify(game_dir: &Path, mod_id: &str, class: &str) -> (Option<(String, 
             .find(|p| ZipRead::open(p).map(|z| z.has(&entry)).unwrap_or(false))
             .and_then(|p| read_mod_info_sync(p).ok())
             .filter(|i| !i.unknown && !has_id(i, mod_id))
-            .map(|i| Owner::Mod(i.name, i.version))
+            .map(|i| Owner::Mod(i.into()))
             .unwrap_or(Owner::Unknown)
     };
     (culprit, owner)
@@ -105,18 +121,18 @@ fn version_suffix(v: &Option<String>) -> String {
 }
 
 /// Message pour le joueur.
-pub fn message(mod_id: &str, class: &str, culprit: &Option<(String, Option<String>)>, owner: &Owner) -> String {
+pub fn message(mod_id: &str, class: &str, culprit: &Option<ModRef>, owner: &Owner) -> String {
     let (name, version) = match culprit {
-        Some((n, v)) if !n.is_empty() => (n.clone(), version_suffix(v)),
+        Some(m) if !m.name.is_empty() => (m.name.clone(), version_suffix(&m.version)),
         _ => (mod_id.to_string(), String::new()),
     };
     match owner {
-        Owner::Mod(other, other_version) => tr!(
+        Owner::Mod(other) => tr!(
             "« {0} »{1} n’a pas pu modifier « {2} »{3} : ces deux versions ne sont pas compatibles, et une partie de l’un des deux mods ne marchera pas (par exemple un écran qui ne s’ouvre pas). Cherchez une version de « {0} » faite pour cette version de « {2} », ou désactivez « {0} ».",
             name,
             version,
-            other,
-            version_suffix(other_version)
+            other.name,
+            version_suffix(&other.version)
         ),
         Owner::Minecraft => tr!(
             "« {0} »{1} n’a pas pu modifier Minecraft : il n’est sans doute pas fait pour cette version du jeu ou du loader, et une partie du mod ne marchera pas. Mettez-le à jour ou désactivez-le.",
@@ -127,19 +143,48 @@ pub fn message(mod_id: &str, class: &str, culprit: &Option<(String, Option<Strin
     }
 }
 
-async fn report(id: String, game_dir: PathBuf, mod_id: String, class: String) {
-    let (m, c) = (mod_id.clone(), class.clone());
-    let (culprit, owner) = tokio::task::spawn_blocking(move || identify(&game_dir, &m, &c)).await.unwrap_or((None, Owner::Unknown));
+/// Problème à enregistrer (voir content/repair.rs) et message pour le joueur.
+pub fn describe(game_dir: &Path, mod_id: &str, class: &str, text: &str) -> (Value, String) {
+    let (culprit, owner) = identify(game_dir, mod_id, class);
+    let msg = message(mod_id, class, &culprit, &owner);
+    let as_json = |m: &ModRef| json!({ "kind": "mod", "name": m.name, "version": m.version, "file": m.file });
+    let issue = json!({
+        "modId": mod_id,
+        "name": culprit.as_ref().map(|m| m.name.as_str()).filter(|n| !n.is_empty()).unwrap_or(mod_id),
+        "version": culprit.as_ref().and_then(|m| m.version.clone()),
+        "file": culprit.as_ref().map(|m| m.file.as_str()).unwrap_or(""),
+        "class": class,
+        "member": missing_member(text).map(|m| json!({ "name": m.name, "desc": m.desc })),
+        "owner": match &owner {
+            Owner::Mod(m) => as_json(m),
+            Owner::Minecraft => json!({ "kind": "minecraft" }),
+            Owner::Unknown => json!({ "kind": "unknown" }),
+        },
+        "message": msg,
+    });
+    (issue, msg)
+}
+
+async fn report(id: String, game_dir: PathBuf, mod_id: String, class: String, text: String) {
+    let Ok((issue, msg)) = tokio::task::spawn_blocking(move || describe(&game_dir, &mod_id, &class, &text)).await else { return };
+    let known = issue["file"].as_str().map(|f| !f.is_empty()).unwrap_or(false);
+    // enregistré même si le jeu plante : la page de l'instance propose alors de réparer
+    if !repair::record(&id, issue).await {
+        return;
+    }
     // Au démarrage, cette erreur fait souvent planter le jeu : le diagnostic de plantage s'en charge alors.
     tokio::time::sleep(std::time::Duration::from_secs(4)).await;
     if !is_running(&id) {
         return;
     }
-    let msg = message(&mod_id, &class, &culprit, &owner);
     let name = crate::instances::get_config(&id).ok().and_then(|c| c.get("name").and_then(|v| v.as_str()).map(String::from)).unwrap_or_else(|| id.clone());
     let title = tr!("Mod incompatible dans {0}", name);
     push_lines(&id, vec![LogLine::new("WARN", Some("Lithavo"), msg.clone())]);
-    bus::send("toast", json!({ "type": "warning", "title": title, "message": msg }));
+    let mut toast = json!({ "type": "warning", "title": title, "message": msg });
+    if known {
+        toast["action"] = json!({ "label": tr!("Réparer"), "instanceId": id });
+    }
+    bus::send("toast", toast);
     crate::notify::notify(&title, &msg);
 }
 
@@ -168,8 +213,11 @@ mod tests {
         std::fs::write(mods.join("flashback-extras-1.3.3.jar"), extras).unwrap();
         std::fs::write(mods.join("Flashback-0.50.0.jar"), flashback).unwrap();
         let (culprit, owner) = identify(&dir, "flashbackextras", "com.moulberry.flashback.state.EditorState");
-        assert_eq!(culprit, Some(("Flashback Extras".into(), Some("1.3.3".into()))));
-        assert_eq!(owner, Owner::Mod("Flashback".into(), Some("0.50.0".into())));
+        let mod_ref = |name: &str, version: &str, file: &str| ModRef { name: name.into(), version: Some(version.into()), file: file.into() };
+        assert_eq!(culprit, Some(mod_ref("Flashback Extras", "1.3.3", "flashback-extras-1.3.3.jar")));
+        assert_eq!(owner, Owner::Mod(mod_ref("Flashback", "0.50.0", "Flashback-0.50.0.jar")));
+        let (issue, _) = describe(&dir, "flashbackextras", "com.moulberry.flashback.state.EditorState", LINE);
+        assert_eq!((issue["owner"]["file"].as_str(), issue["member"]["name"].as_str()), (Some("Flashback-0.50.0.jar"), Some("currentScene")));
         let msg = message("flashbackextras", "com.moulberry.flashback.state.EditorState", &culprit, &owner);
         assert!(msg.contains("Flashback Extras") && msg.contains("1.3.3") && msg.contains("0.50.0"), "{msg}");
         assert_eq!(identify(&dir, "flashbackextras", "net.minecraft.client.Minecraft").1, Owner::Minecraft);

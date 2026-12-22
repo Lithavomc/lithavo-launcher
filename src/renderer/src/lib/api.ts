@@ -1,7 +1,11 @@
 import type { PartnerSheet, PartnerSpace, PartnerView, RoleInfo } from '../../../shared/role-badges';
 import type {
+  ContentBatch,
   LaunchResult,
   ModCheckReport,
+  ModFix,
+  ModFixAction,
+  ModIssue,
   ModProfilesState,
   CleanupCategoryId, CleanupPlan, CleanupResult, PlayStats, UpdateState, SkinProfile, SkinLibraryEntry, SkinVariant, CosmeticsConfig, ShopState,
   ImportCandidate,
@@ -126,6 +130,11 @@ export const api = {
   },
   mods: {
     check: (id: string) => call<ModCheckReport>('mods.check', id),
+    issues: (id: string) => call<ModIssue[]>('mods.issues', id),
+    fixes: (id: string, modId: string) => call<{ options: ModFix[]; known: boolean }>('mods.fixes', id, modId),
+    fix: (id: string, modId: string, action: ModFixAction) => call<{ pending: boolean; message?: string }>('mods.fix', id, modId, action),
+    cancelFix: (id: string, modId: string) => call('mods.cancelFix', id, modId),
+    ignoreIssue: (id: string, modId: string) => call('mods.ignoreIssue', id, modId),
   },
   security: {
     scanAll: () => call<{ system: SecurityFinding[]; mods: SecurityFinding[]; files: number; classes: number; durationMs: number }>('security.scanAll'),
@@ -137,6 +146,9 @@ export const api = {
     add: (id: string, kind: ContentKind, files: string[]) => call('content.add', id, kind, files),
     checkUpdates: (id: string, kind: ContentKind) => call<LocalContent[]>('content.checkUpdates', id, kind),
     update: (id: string, kind: ContentKind, updates: { fileName: string; versionId: string }[]) => call<number>('content.update', id, kind, updates),
+    history: (id: string, kind: ContentKind) => call<ContentBatch[]>('content.history', id, kind),
+    undo: (id: string, kind: ContentKind, key: string, files: string[]) =>
+      call<{ restored: number; failed: { name: string; error: string }[] }>('content.undo', id, kind, key, files),
     install: (req: { instanceId: string; source: 'modrinth' | 'curseforge'; projectId: string; versionId?: string; type: SearchParams['type']; title?: string }) =>
       call<{ installed: string[]; skipped: string[]; manual: { title: string; url: string }[] }>('content.install', req),
   },

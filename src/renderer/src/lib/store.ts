@@ -7,7 +7,7 @@ import { tr } from './i18n';
 export type Route =
   | { page: 'home' }
   | { page: 'instances' }
-  | { page: 'instance'; id: string; tab?: 'content' | 'worlds' | 'servers' | 'logs' | 'settings' }
+  | { page: 'instance'; id: string; tab?: 'content' | 'worlds' | 'shots' | 'servers' | 'logs' | 'settings' }
   | { page: 'discover'; type?: SearchParams['type']; instanceId?: string; query?: string }
   | { page: 'accounts' }
   | { page: 'skins' }
@@ -107,7 +107,7 @@ export const useStore = create<State>((set, get) => ({
   toast: (t) => {
     const id = t.id || `t${++toastSeq}`;
     set({ toasts: [...get().toasts.filter((x) => x.id !== id), { ...t, id, at: Date.now() }].slice(-5) });
-    setTimeout(() => get().dismiss(id), t.type === 'error' ? 9000 : t.type === 'warning' ? 8000 : 4500);
+    setTimeout(() => get().dismiss(id), t.action ? 15000 : t.type === 'error' ? 9000 : t.type === 'warning' ? 8000 : 4500);
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
   setTaskPanel: (v) => set({ taskPanel: v }),
@@ -203,6 +203,25 @@ export async function initStore() {
     })),
   );
   on('toast', (t: Toast) => toast(t));
+  // Mods incompatibles repérés pendant la partie : rappelés une fois le jeu fermé, quand le joueur peut agir
+  on('game-state', (g: GameState) => {
+    if (g.running) return;
+    const since = useStore.getState().games[g.instanceId]?.startedAt;
+    if (!since) return;
+    setTimeout(async () => {
+      const list = await api.mods.issues(g.instanceId).catch(() => []);
+      const open = list.filter((i) => !i.ignored && !i.pending && i.at >= since);
+      const route = useStore.getState().route;
+      if (!open.length || (route.page === 'instance' && route.id === g.instanceId)) return;
+      const name = useStore.getState().instances.find((i) => i.id === g.instanceId)?.name || '';
+      toast({
+        type: 'warning',
+        title: open.length > 1 ? tr("{0} mods à réparer dans {1}", open.length, name) : tr("Un mod à réparer dans {0}", name),
+        message: open.map((i) => i.name).join(', '),
+        action: { label: tr("Réparer"), instanceId: g.instanceId },
+      });
+    }, 2500);
+  });
   // lien « Rejoindre » du site : page Partenaires, fenêtre du serveur ouverte (le joueur confirme d'un clic)
   const openJoin = () =>
     api.partners

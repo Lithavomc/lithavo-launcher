@@ -3902,3 +3902,50 @@ textarea.input.prose { font-family: inherit; font-size: 13px; line-height: 1.5; 
 .report-state.seen { color: #e8b84a; }
 .report-state.fixed { color: #3dd68c; }
 .report-state.rejected { color: var(--text-3, #8b8f98); }
+
+/* ---------- Réparer un mod, versions précédentes, captures ---------- */
+.callout.issue {
+  align-items: center;
+  margin-bottom: 14px;
+}
+.issue-text {
+  flex: 1;
+  min-width: 0;
+}
+.issue-text b {
+  color: var(--text);
+}
+.fix-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.fix-row > svg {
+  flex: none;
+}
+.fix-row .btn {
+  flex: none;
+}
+.rollback-list {
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+}
+.rollback-list .check {
+  width: 100%;
+}
+.shots-page {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.toast .ta {
+  margin-top: 8px;
+}
+/* les notifications ne cachent pas les boutons de la visionneuse */
+body:has(.ov-lightbox) .toasts {
+  bottom: 92px;
+}

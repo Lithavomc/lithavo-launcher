@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, ArchiveRestore, ArrowUpCircle, Copy, Cpu, Download, ExternalLink, FileText, FolderOpen, Gauge, Globe, ImagePlus, Link2, MemoryStick, PackageOpen, Plus, RefreshCw, Save,
-  Search, ShieldCheck, Trash2, Upload, Wrench, Zap, Eraser, ArrowDownToLine, Layers, Sparkles,
+  Search, ShieldCheck, Trash2, Upload, Wrench, Zap, Eraser, ArrowDownToLine, Layers, Sparkles, History, Pin,
 } from 'lucide-react';
 import { ProfilesModal, SelectionsModal } from '../components/ModTools';
+import { RollbackModal } from '../components/ModRepair';
 import type { ContentKind, InstanceView, JavaInstall, JvmProfile, LocalContent, LogLine, OptimizationSuggestion, ProjectVersion, WorldInfo, Loader } from '../../../shared/types';
 import { api, on } from '../lib/api';
 import { attempt, navigate, toast, useStore } from '../lib/store';
@@ -40,6 +41,8 @@ export function ContentTab({ inst }: { inst: InstanceView }) {
   const [verifying, setVerifying] = useState(false);
   const [selections, setSelections] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
+  const [rollback, setRollback] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
   const [profile, setProfile] = useState<{ name: string; matches: boolean } | null>(null);
   const loadProfile = () =>
     api.profiles
@@ -52,13 +55,14 @@ export function ContentTab({ inst }: { inst: InstanceView }) {
   const [drag, setDrag] = useState(false);
 
   const load = async (withUpdates = false) => {
+    api.content.history(inst.id, kind).then((b) => setCanUndo(b.length > 0)).catch(() => setCanUndo(false));
     try {
       const r = withUpdates ? await api.content.checkUpdates(inst.id, kind) : await api.content.list(inst.id, kind);
       setItems((prev) => {
         if (withUpdates || !prev) return r;
         // conserver les informations de mise à jour déjà connues
-        const up = new Map(prev.filter((p) => p.update).map((p) => [p.fileName, p.update]));
-        return r.map((x) => (up.has(x.fileName) ? { ...x, update: up.get(x.fileName) } : x));
+        const up = new Map(prev.filter((p) => p.update || p.held).map((p) => [p.fileName, p]));
+        return r.map((x) => (up.has(x.fileName) ? { ...x, update: up.get(x.fileName)!.update, held: up.get(x.fileName)!.held } : x));
       });
     } catch (e) {
       toast({ type: 'error', title: tr("Lecture du contenu impossible"), message: (e as Error).message });
@@ -166,6 +170,11 @@ export function ContentTab({ inst }: { inst: InstanceView }) {
             <Sparkles size={16} /> {tr("Sélections")}
           </button>
         )}
+        {canUndo && (
+          <button className="btn icon" title={tr("Versions précédentes : annuler une mise à jour")} onClick={() => setRollback(true)}>
+            <History size={16} />
+          </button>
+        )}
         <button className="btn icon" title={tr("Rechercher les mises à jour")} onClick={check} disabled={checking || !items?.length}>
           {checking ? <Spinner size={14} /> : <RefreshCw size={15} />}
         </button>
@@ -241,6 +250,11 @@ export function ContentTab({ inst }: { inst: InstanceView }) {
                     <ArrowDownToLine size={13} /> {it.update.versionNumber.length > 14 ? tr("Mettre à jour") : it.update.versionNumber}
                   </button>
                 )}
+                {it.held && (
+                  <span className="badge" title={tr("La version {0} existe, mais elle ne va pas avec « {1} » : Lithavo garde celle-ci.", it.held.versionNumber, it.held.by)}>
+                    <Pin size={11} /> {tr("Version gardée")}
+                  </span>
+                )}
                 {it.project && (
                   <button className="icon-btn" title={tr("Voir sur Modrinth")} onClick={() => api.app.openExternal(`https://modrinth.com/project/${it.project!.slug}`)}>
                     <ExternalLink size={15} />
@@ -256,6 +270,7 @@ export function ContentTab({ inst }: { inst: InstanceView }) {
         )}
       </div>
       {selections && <SelectionsModal inst={inst} initial={kind === 'shaderpacks' ? 'shaders' : 'performance'} onClose={() => setSelections(false)} onDone={() => load()} />}
+      {rollback && <RollbackModal inst={inst} kind={kind} onClose={() => setRollback(false)} onDone={() => load(true)} />}
       {profilesOpen && (
         <ProfilesModal
           inst={inst}

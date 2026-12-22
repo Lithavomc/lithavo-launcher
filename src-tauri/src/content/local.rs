@@ -516,11 +516,17 @@ pub async fn check_updates(id: &str, kind: &str) -> Result<Vec<Value>> {
     };
     let hashes: Vec<String> = known.iter().map(|&i| vstr(&items[i]["sha1"])).collect();
     let res = latest_for_hashes(&hashes, &loaders, &[gv]).await?;
+    let holds = if kind == "mods" { super::repair::holds(id).await } else { vec![] };
     for i in known {
         let v = &res[vget(&items[i], "sha1")];
         if v.is_object() && v["id"] != items[i]["project"]["versionId"] {
             let files = v["files"].as_array().cloned().unwrap_or_default();
             let f = files.iter().find(|x| truthy(&x["primary"])).or(files.first()).cloned().unwrap_or(Value::Null);
+            // version écartée par une réparation : la reproposer casserait de nouveau l'autre mod
+            if let Some(h) = holds.iter().find(|h| h["projectId"] == items[i]["project"]["id"] && h["versionId"] == v["id"]) {
+                items[i]["held"] = json!({ "versionNumber": v["version_number"], "by": h["by"] });
+                continue;
+            }
             items[i]["update"] = json!({ "versionId": v["id"], "versionNumber": v["version_number"], "fileName": f["filename"] });
         }
     }

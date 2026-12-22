@@ -5,12 +5,13 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const arg = process.argv.find((a) => a.startsWith('--jdk='));
 const home = arg ? arg.slice(6) : process.env.JAVA_HOME || '';
 const exe = (name) => (home ? path.join(home, 'bin', name + (process.platform === 'win32' ? '.exe' : '')) : name);
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'agent', 'src');
 const out = path.join(root, 'agent', 'build');
 const classes = path.join(out, 'classes');

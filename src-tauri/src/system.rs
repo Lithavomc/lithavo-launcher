@@ -14,6 +14,15 @@ fn free_mem_mb() -> u64 {
     (s.available_memory() as f64 / 1048576.0).round() as u64
 }
 
+/// Ce qui fait tourner le launcher (page À propos). WebView2 est le composant de Windows qui affiche l'interface.
+fn engine() -> String {
+    let base = format!("Rust · Tauri {}", tauri::VERSION);
+    match tauri::webview_version() {
+        Ok(v) => format!("{base} · WebView2 {v}"),
+        Err(_) => base,
+    }
+}
+
 pub fn system_info() -> Value {
     let cpus = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     json!({
@@ -25,10 +34,7 @@ pub fn system_info() -> Value {
         "arch": crate::core::versions::arch(),
         "osRelease": crate::core::versions::os_release(),
         "appVersion": APP_VERSION,
-        "electron": "",
-        "chrome": tauri::webview_version().unwrap_or_default(),
-        "node": "",
-        "tauri": tauri::VERSION,
+        "engine": engine(),
         "dataDir": p::root().to_string_lossy(),
         "recommendedMemory": recommend_memory(None),
     })

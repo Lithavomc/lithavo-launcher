@@ -114,6 +114,7 @@ export function Rail() {
 export function Toasts() {
   const toasts = useStore((s) => s.toasts);
   const dismiss = useStore((s) => s.dismiss);
+  const navigate = useStore((s) => s.navigate);
   const icon = { success: CheckCircle2, error: XCircle, warning: AlertTriangle, info: Info };
   return (
     <div className="toasts">
@@ -125,6 +126,17 @@ export function Toasts() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="tt">{t.title}</div>
               {t.message && <div className="tm">{t.message}</div>}
+              {t.action && (
+                <button
+                  className="btn sm ta"
+                  onClick={() => {
+                    dismiss(t.id);
+                    navigate({ page: 'instance', id: t.action!.instanceId, tab: 'content' });
+                  }}
+                >
+                  {t.action.label}
+                </button>
+              )}
             </div>
             <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => dismiss(t.id)}>
               <X size={14} />

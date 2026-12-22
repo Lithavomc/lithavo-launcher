@@ -22,9 +22,7 @@ export function getSystemInfo(): SystemInfo {
     arch: process.arch,
     osRelease: os.release(),
     appVersion: APP_VERSION,
-    electron: process.versions.electron || '',
-    chrome: process.versions.chrome || '',
-    node: process.versions.node,
+    engine: `Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
     dataDir: P.root,
     recommendedMemory: recommendMemory(),
   };

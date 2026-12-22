@@ -7,9 +7,10 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::history::{Batch, Replacement};
 use super::local::{base_name, content_dir, list_content};
 use super::{curseforge, modrinth};
-use crate::core::downloader::{download_all, DlItem, DlOptions, DlProgress};
+use crate::core::downloader::{download_all, DlItem, DlOptions, DlProgress, Verify};
 use crate::instances::get_config;
 use crate::tasks::{run_task, Task, TaskOpts, Update};
 use crate::tr;
@@ -53,11 +54,21 @@ async fn download_version_file(task: &Arc<Task>, v: &Value, dir: &Path) -> Resul
     Ok(Some(file_name))
 }
 
-/// Supprime les autres fichiers du même projet (remplacement de version).
-async fn remove_other_versions(instance_id: &str, kind: &str, project_id: &str, keep: &str) -> Result<()> {
-    for it in list_content(instance_id, kind, false).await? {
+/// Nom affiché d'un élément installé.
+fn item_name(it: &Value) -> String {
+    [&it["project"]["title"], &it["name"], &it["fileName"]].into_iter().find(|v| truthy(v)).map(vstr).unwrap_or_default()
+}
+
+/// Range les autres fichiers du même projet (remplacement de version) : ils peuvent être remis plus tard.
+async fn replace_other_versions(c: &Ctx, project_id: &str, keep: &str, new_version: &str) -> Result<()> {
+    for it in list_content(&c.instance_id, c.kind, false).await? {
         if it["project"]["id"].as_str() == Some(project_id) && base_name(vget(&it, "fileName")) != keep {
-            let _ = tokio::fs::remove_file(vget(&it, "file")).await;
+            let r = Replacement { name: item_name(&it), old_file: vstr(&it["fileName"]), old_version: vstr(&it["version"]), new_file: keep.to_string(), new_version: new_version.to_string() };
+            if let Err(e) = c.batch.set_aside(r, false).await {
+                // l'ancien fichier est bloqué (jeu ouvert) : deux versions du même mod empêcheraient le jeu de démarrer
+                let _ = tokio::fs::remove_file(c.dir.join(keep)).await;
+                return Err(e);
+            }
         }
     }
     Ok(())
@@ -77,6 +88,7 @@ struct Ctx {
     installed: Vec<String>,
     skipped: Vec<String>,
     manual: Vec<Value>,
+    batch: Batch,
 }
 
 fn modrinth_one(c: &mut Ctx, project_id: String, version_id: Option<String>, depth: u32) -> BoxFuture<'_, Result<()>> {
@@ -111,7 +123,7 @@ fn modrinth_one(c: &mut Ctx, project_id: String, version_id: Option<String>, dep
         c.task.detail(if truthy(&v["name"]) { vstr(&v["name"]) } else { vstr(&v["versionNumber"]) });
         if let Some(file_name) = download_version_file(&c.task, &v, &c.dir).await? {
             c.installed.push(file_name.clone());
-            remove_other_versions(&c.instance_id, c.kind, &project_id, &file_name).await?;
+            replace_other_versions(c, &project_id, &file_name, vget(&v, "versionNumber")).await?;
             c.installed_projects.insert(project_id.clone());
         }
         // dépendances obligatoires
@@ -197,7 +209,8 @@ pub async fn install_content(req: &Value) -> Result<Value> {
         if ty == "mod" && loader == "vanilla" {
             return Err(anyhow!(tr!("Les mods nécessitent un loader (Fabric, Forge, NeoForge ou Quilt). Changez le loader de l'instance dans ses paramètres.")));
         }
-        let mut c = Ctx { task, instance_id, ty, kind, dir, loader, game_version, loaders, visited: HashSet::new(), installed_projects, installed: vec![], skipped: vec![], manual: vec![] };
+        let batch = Batch::new(&instance_id, kind, "install");
+        let mut c = Ctx { task, batch, instance_id, ty, kind, dir, loader, game_version, loaders, visited: HashSet::new(), installed_projects, installed: vec![], skipped: vec![], manual: vec![] };
         let project = vstr(&req["projectId"]);
         let version = req["versionId"].as_str().filter(|s| !s.is_empty()).map(String::from);
         if req["source"].as_str() == Some("modrinth") {
@@ -212,12 +225,19 @@ pub async fn install_content(req: &Value) -> Result<Value> {
 
 /// Met à jour les fichiers indiqués vers la dernière version compatible (Modrinth).
 pub async fn update_content(instance_id: &str, kind: &str, updates: Vec<Value>) -> Result<usize> {
+    replace_content(instance_id, kind, updates, "update").await
+}
+
+/// Remplace des fichiers par la version Modrinth indiquée ; les anciens sont gardés (voir history.rs).
+pub async fn replace_content(instance_id: &str, kind: &str, updates: Vec<Value>, reason: &'static str) -> Result<usize> {
     let cfg = get_config(instance_id)?;
     let name = cfg.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let (id, kind) = (instance_id.to_string(), kind.to_string());
     run_task(&tr!("Mise à jour de {0} élément(s) — {1}", updates.len(), name), TaskOpts { instance_id: Some(id.clone()), ..Default::default() }, move |task| async move {
         let dir = content_dir(&id, &kind);
         let total = updates.len();
+        let batch = Batch::new(&id, &kind, reason);
+        let installed = list_content(&id, &kind, false).await?;
         let mut n = 0;
         for u in &updates {
             let file_name = vstr(&u["fileName"]);
@@ -225,10 +245,23 @@ pub async fn update_content(instance_id: &str, kind: &str, updates: Vec<Value>) 
             let v = modrinth::get_version(vget(u, "versionId")).await?;
             let f = primary_file(&v).ok_or_else(|| anyhow!(tr!("Aucun fichier dans la version {0}", vget(&v, "versionNumber"))))?;
             let was_disabled = file_name.ends_with(".disabled");
-            let target = dir.join(format!("{}{}", vstr(&f["fileName"]), if was_disabled { ".disabled" } else { "" }));
-            download_all(vec![dl_item(&f, target.clone())], &DlOptions { cancel: Some(task.token().clone()), ..Default::default() }).await?;
-            if dir.join(&file_name) != target {
-                let _ = tokio::fs::remove_file(dir.join(&file_name)).await;
+            let new_name = Path::new(vget(&f, "fileName")).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let new_file = format!("{new_name}{}", if was_disabled { ".disabled" } else { "" });
+            let target = dir.join(&new_file);
+            let it = installed.iter().find(|i| vget(i, "fileName") == file_name).cloned().unwrap_or_else(|| json!({ "fileName": file_name }));
+            let same_file = dir.join(&file_name) == target;
+            let r = Replacement { name: item_name(&it), old_file: file_name.clone(), old_version: vstr(&it["version"]), new_file, new_version: vstr(&v["versionNumber"]) };
+            // empreinte vérifiée : la nouvelle version peut avoir le même nom et la même taille que l'ancienne
+            let opts = DlOptions { cancel: Some(task.token().clone()), verify: Verify::Hash, ..Default::default() };
+            if same_file {
+                batch.set_aside(r, true).await?;
+                download_all(vec![dl_item(&f, target)], &opts).await?;
+            } else {
+                download_all(vec![dl_item(&f, target.clone())], &opts).await?;
+                if let Err(e) = batch.set_aside(r, false).await {
+                    let _ = tokio::fs::remove_file(&target).await;
+                    return Err(e);
+                }
             }
             n += 1;
         }

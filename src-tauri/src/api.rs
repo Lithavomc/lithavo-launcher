@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::auth::{accounts, msapp, skins};
-use crate::content::{curseforge, importers, install, local, modcheck, modpack, modrinth, optimize, profiles, security, servers, sharecode, worlds};
+use crate::content::{curseforge, history, importers, install, local, modcheck, modpack, modrinth, optimize, profiles, repair, security, servers, sharecode, worlds};
 use crate::core::downloader::Verify;
 use crate::core::{game, java, versions};
 use crate::instances as inst;
@@ -499,6 +499,17 @@ pub async fn call(method: &str, args: Vec<Value>) -> Result<Value> {
             inst::launch_instance(&s(0), inst::LaunchOpts { server, account_id: None, force: truthy(&o["force"]) }).await?
         }
         "mods.check" => check_mods(&s(0)).await?,
+        "mods.issues" => json!(repair::list(&s(0)).await),
+        "mods.fixes" => repair::options(&s(0), &s(1)).await?,
+        "mods.fix" => repair::apply(&s(0), &s(1), &val(a, 2)).await?,
+        "mods.cancelFix" => {
+            repair::cancel_pending(&s(0), &s(1)).await?;
+            Value::Null
+        }
+        "mods.ignoreIssue" => {
+            repair::ignore(&s(0), &s(1)).await?;
+            Value::Null
+        }
         "security.scanAll" => security_scan_all().await?,
         "instances.kill" => json!(game::kill_game(&s(0))),
         "instances.running" => json!(game::running_ids()),
@@ -532,10 +543,12 @@ pub async fn call(method: &str, args: Vec<Value>) -> Result<Value> {
         "content.list" => json!(local::list_content(&s(0), &content_kind(&s(1))?, true).await?),
         "content.toggle" => {
             local::toggle_content(&s(0), &content_kind(&s(1))?, &file_name_arg(&s(2))?, arg_bool(a, 3)).await?;
+            repair::changed(&s(0));
             Value::Null
         }
         "content.remove" => {
             local::remove_content(&s(0), &content_kind(&s(1))?, &strings(&val(a, 2))).await?;
+            repair::changed(&s(0));
             Value::Null
         }
         "content.add" => {
@@ -548,9 +561,17 @@ pub async fn call(method: &str, args: Vec<Value>) -> Result<Value> {
             for u in &updates {
                 file_name_arg(vget(u, "fileName"))?;
             }
-            json!(install::update_content(&s(0), &content_kind(&s(1))?, updates).await?)
+            let n = install::update_content(&s(0), &content_kind(&s(1))?, updates).await?;
+            repair::changed(&s(0));
+            json!(n)
         }
         "content.install" => install::install_content(&val(a, 0)).await?,
+        "content.history" => json!(history::list(&s(0), &content_kind(&s(1))?).await),
+        "content.undo" => {
+            let r = history::undo(&s(0), &content_kind(&s(1))?, &s(2), &strings(&val(a, 3))).await?;
+            repair::changed(&s(0));
+            r
+        }
 
         // ---------------------------------------------------------------- découverte
         "discover.search" => {

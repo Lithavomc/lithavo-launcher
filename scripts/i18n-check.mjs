@@ -5,10 +5,11 @@
 // - liste les traductions qui ne correspondent plus à aucun texte du code.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const req = createRequire(path.join(root, 'package.json'));
 const { parseSync } = await import(pathToFileURL(req.resolve('rolldown/utils')).href);
 

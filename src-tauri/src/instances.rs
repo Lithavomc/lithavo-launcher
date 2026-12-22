@@ -521,6 +521,8 @@ pub async fn launch_instance(id: &str, opts: LaunchOpts) -> Result<Value> {
             task.detail(tr!("Attente de la fin de la sauvegarde automatique…"));
             let _ = b.await;
         }
+        // Réparation choisie pendant la partie précédente, si le launcher était fermé à la fin
+        crate::content::repair::apply_pending(&id).await;
         task.detail(tr!("Vérification du compte"));
         let (auth, account) = crate::auth::accounts::get_launch_auth(opts.account_id.as_deref()).await?;
         // avant le démarrage : en jeu, la connexion à un serveur utilise le même mécanisme chez Mojang
@@ -720,6 +722,8 @@ async fn on_game_exit(id: String, server: Option<String>, info: ExitInfo) {
         }
     }
     crate::app_hooks::on_game_stop(&id, info.crashed, &info.diagnosis, info.crash_report.as_deref());
+    // Mods désactivés ou remplacés à la demande du joueur pendant la partie (le jeu les gardait ouverts)
+    crate::content::repair::apply_pending(&id).await;
     // Copie des mondes modifiés pendant la partie (le jeu est fermé : fichiers cohérents)
     if let Err(e) = crate::content::autobackup::auto_backup_worlds(&id, "after-session").await {
         eprintln!("[sauvegarde auto] {e:#}");

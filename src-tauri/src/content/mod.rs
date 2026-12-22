@@ -1,6 +1,8 @@
 //! Contenu des instances : mods, mondes, serveurs, modpacks, archives.
 pub mod autobackup;
+pub mod classfile;
 pub mod curseforge;
+pub mod history;
 pub mod importers;
 pub mod install;
 pub mod local;
@@ -10,6 +12,8 @@ pub mod modrinth;
 pub mod nbt;
 pub mod optimize;
 pub mod profiles;
+pub mod remotezip;
+pub mod repair;
 pub mod security;
 pub mod servers;
 pub mod sharecode;

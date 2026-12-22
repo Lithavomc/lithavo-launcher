@@ -1101,14 +1101,18 @@ function Diagnostics() {
   );
 }
 
+/** « 10.0.26200 » → « Windows 11, build 26200 » (Windows 11 garde le numéro 10.0 et commence au build 22000). */
+function windowsName(release: string): string {
+  const build = Number(release.split('.')[2]);
+  return build ? `Windows ${build >= 22000 ? 11 : 10}, build ${build}` : `Windows ${release}`;
+}
+
 function About() {
   const sys = useStore((s) => s.sys);
   const rows: [string, string | undefined][] = [
     [tr("Version"), sys?.appVersion && `${versionLabel(sys.appVersion, tr)} (${sys.appVersion})`],
-    [tr("Electron"), sys?.electron],
-    [tr("Chromium"), sys?.chrome],
-    ['Node.js', sys?.node],
-    [tr("Système"), `${sys?.platform} ${sys?.osRelease} (${sys?.arch})`],
+    [tr("Moteur"), sys?.engine],
+    [tr("Système"), sys ? `${windowsName(sys.osRelease)} (${sys.arch})` : undefined],
     [tr("Processeur"), tr("{0} · {1} threads", sys?.cpuModel, sys?.cpus)],
     [tr("Mémoire"), tr("{0} Mo", sys?.totalMemMB)],
     [tr("Données"), sys?.dataDir],

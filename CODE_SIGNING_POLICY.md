@@ -1,9 +1,9 @@
 # Code signing policy / Politique de signature du code
 
-> État : **demande en préparation**. Les installateurs de Lithavo ne sont pas encore signés. Cette page sera complétée
+> État : **demande envoyée le 20 décembre 2026, en attente de réponse**. Les installateurs de Lithavo ne sont pas encore signés. Cette page sera complétée
 > quand SignPath Foundation aura accepté le projet.
 >
-> Status: **application in preparation**. Lithavo installers are not signed yet. This page will be completed once
+> Status: **application sent on 20 December 2026, awaiting an answer**. Lithavo installers are not signed yet. This page will be completed once
 > SignPath Foundation has accepted the project.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by

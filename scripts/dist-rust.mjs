@@ -32,7 +32,7 @@ const tauri = path.join('node_modules', '@tauri-apps', 'cli', 'tauri.js');
 const r = spawnSync(process.execPath, [tauri, 'build', '--bundles', 'nsis'], { stdio: 'inherit', env });
 if (r.status !== 0) exit(r.status ?? 1);
 
-const dir = path.join('src-tauri', 'target', 'release', 'bundle', 'nsis');
+const dir = path.join(env.CARGO_TARGET_DIR || path.join('src-tauri', 'target'), 'release', 'bundle', 'nsis');
 const built = readdirSync(dir)
   .filter((f) => f.endsWith('-setup.exe') && f.includes(`_${pj.version}_`))
   .map((f) => path.join(dir, f))

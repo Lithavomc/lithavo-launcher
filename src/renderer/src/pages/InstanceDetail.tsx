@@ -10,6 +10,8 @@ import { InstanceTaskBar, launchOrStop } from '../components/layout';
 import { Check, Modal, openMenu, Segmented, Spinner } from '../components/ui';
 import { instanceMenu } from './Instances';
 import { ContentTab, InstanceSettings, LogsTab, WorldsTab } from './InstanceTabs';
+import { ModIssues, UndoAfterCrash } from '../components/ModRepair';
+import { ScreenshotsTab } from '../components/Screenshots';
 import { ServersManager } from '../components/servers';
 import { launchChecked } from '../components/ModCheck';
 
@@ -98,10 +100,13 @@ export default function InstanceDetail({ id, tab }: { id: string; tab?: string }
           </span>
         </div>
       )}
+      <ModIssues inst={inst} />
+      <UndoAfterCrash inst={inst} />
       <div className="tabs">
         {[
           ['content', tr("Contenu")],
           ['worlds', tr("Mondes")],
+          ['shots', tr("Captures")],
           ['servers', tr("Serveurs")],
           ['logs', tr("Journaux")],
           ['settings', tr("Paramètres")],
@@ -114,6 +119,7 @@ export default function InstanceDetail({ id, tab }: { id: string; tab?: string }
       </div>
       {current === 'content' && <ContentTab inst={inst} />}
       {current === 'worlds' && <WorldsTab inst={inst} />}
+      {current === 'shots' && <ScreenshotsTab inst={inst} />}
       {current === 'servers' && (
         <div className="card pad">
           <ServersManager

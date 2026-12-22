@@ -21,6 +21,15 @@ export interface Release {
 
 export const releases = (tr: (fr: string) => string): Release[] => [
   {
+    version: '1.0.0-beta.5',
+    date: '2026-12-22',
+    notes: [
+      { icon: 'wrench', title: tr("Un mod incompatible se répare en un clic"), text: tr("Quand Lithavo signale un mod qui ne marche pas, il cherche aussi une version compatible, ou le désactive. Si le jeu est ouvert, la réparation attend sa fermeture.") },
+      { icon: 'shield', title: tr("Annuler une mise à jour de mods"), text: tr("Les anciennes versions sont gardées pour les 3 derniers changements : le bouton « Versions précédentes » de l’onglet Contenu les remet.") },
+      { icon: 'sparkles', title: tr("Vos captures dans le launcher"), text: tr("Chaque instance a un onglet Captures pour voir, copier et supprimer vos images sans lancer le jeu."), link: 'instances' },
+    ],
+  },
+  {
     version: '1.0.0-beta.4',
     date: '2026-12-20',
     notes: [

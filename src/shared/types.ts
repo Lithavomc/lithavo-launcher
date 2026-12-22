@@ -436,6 +436,53 @@ export interface Toast {
   type: 'info' | 'success' | 'warning' | 'error';
   title: string;
   message?: string;
+  /** bouton qui ouvre la page de l'instance */
+  action?: { label: string; instanceId: string };
+}
+
+/** Mod qui n'a pas pu modifier le jeu ou un autre mod pendant une partie */
+export interface ModIssue {
+  modId: string;
+  name: string;
+  version?: string | null;
+  file: string;
+  owner: { kind: 'mod' | 'minecraft' | 'unknown'; name?: string; version?: string | null; file?: string };
+  message: string;
+  at: number;
+  ignored?: boolean | null;
+  /** solution choisie pendant la partie, appliquée à la fermeture du jeu */
+  pending?: ModFixAction | null;
+}
+
+export interface ModFixAction {
+  type: 'disable' | 'replace';
+  fileName?: string;
+  versionId?: string;
+  versionNumber?: string;
+  title?: string;
+}
+
+/** Version qui peut régler un problème : du mod en cause (self) ou de l'autre mod (owner) */
+export interface ModFix {
+  kind: 'self' | 'owner';
+  fileName: string;
+  title: string;
+  current?: string;
+  versionId: string;
+  versionNumber: string;
+  published: string;
+  older: boolean;
+  /** la fonction attendue a été trouvée dans le fichier de cette version */
+  verified: boolean;
+}
+
+/** Fichiers remplacés ensemble, dont l'ancienne version est gardée */
+export interface ContentBatch {
+  key: string;
+  kind: ContentKind;
+  reason: 'update' | 'install' | 'repair';
+  at: number;
+  items: { name: string; old: string; oldVersion?: string; new: string; newVersion?: string }[];
 }
 
 export interface McVersion {
@@ -479,6 +526,8 @@ export interface LocalContent {
   /** Infos Modrinth si le fichier est reconnu */
   project?: { id: string; slug: string; title: string; iconUrl?: string; versionId: string };
   update?: { versionId: string; versionNumber: string; fileName: string };
+  /** version plus récente non proposée : elle ne va pas avec un autre mod installé */
+  held?: { versionNumber: string; by: string };
 }
 
 export interface WorldInfo {
@@ -629,9 +678,8 @@ export interface SystemInfo {
   arch: string;
   osRelease: string;
   appVersion: string;
-  electron: string;
-  chrome: string;
-  node: string;
+  /** ce qui fait tourner le launcher, affiché dans À propos (« Rust · Tauri 2.13.1 · WebView2 … ») */
+  engine: string;
   dataDir: string;
   recommendedMemory: { vanilla: number; modded: number; heavy: number; max: number };
 }
